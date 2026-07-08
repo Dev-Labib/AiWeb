@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI// Explained — by Siham-Ur Rahman Labib</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --bg-panel: #0f1424;
+    --bg-panel2: #131a30;
+    --cyan: #00f0ff;
+    --violet: #a855f7;
+    --amber: #ffb800;
+    --green: #22ff9c;
+    --text: #e4e9f5;
+    --text-dim: #7a89ad;
+    --border: rgba(0, 240, 255, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+
+  ::selection { background: var(--cyan); color: var(--bg); }
+
+  /* ---------- Boot loader ---------- */
+  #loader {
+    position: fixed; inset: 0; z-index: 999;
+    background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px;
+    transition: opacity 0.5s ease, visibility 0.5s ease;
+  }
+  #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  #loader .load-text {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--cyan);
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+  }
+  #loader .bar-track {
+    width: 220px; height: 3px; background: rgba(0,240,255,0.12); border-radius: 2px; overflow: hidden;
+  }
+  #loader .bar-fill {
+    height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--violet));
+    animation: loadFill 1.1s ease forwards;
+  }
+  @keyframes loadFill { to { width: 100%; } }
+
+  /* ---------- Neural network background ---------- */
+  #neural-bg {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    z-index: 0; opacity: 0.5;
+  }
+  .grid-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background-image:
+      linear-gradient(rgba(0, 240, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 240, 255, 0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 1; pointer-events: none;
+  }
+  .vignette {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(10,14,26,0.6) 100%);
+  }
+
+  /* ---------- Top Nav ---------- */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10, 14, 26, 0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+    transition: box-shadow 0.3s ease;
+  }
+  nav.scrolled { box-shadow: 0 4px 30px rgba(0,240,255,0.05); }
+
+  .logo {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700; font-size: 1.15rem; letter-spacing: -0.02em;
+    color: var(--text); display: flex; align-items: center; gap: 8px;
+  }
+  .logo .dot { color: var(--cyan); animation: blink 1.6s infinite; }
+  @keyframes blink { 50% { opacity: 0.2; } }
+
+  .nav-links {
+    display: flex; gap: 4px; flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;
+  }
+  .nav-links button {
+    background: transparent; border: 1px solid transparent;
+    color: var(--text-dim); padding: 8px 14px; border-radius: 4px;
+    cursor: pointer; transition: all 0.2s ease;
+    font-family: inherit; font-size: inherit;
+  }
+  .nav-links button:hover { color: var(--cyan); border-color: var(--border); background: rgba(0, 240, 255, 0.05); }
+  .nav-links button.active { color: var(--bg); background: var(--cyan); font-weight: 700; }
+  .nav-links button:focus-visible, button:focus-visible, .faq-q:focus-visible {
+    outline: 2px solid var(--cyan); outline-offset: 2px;
+  }
+
+  main {
+    position: relative; z-index: 2;
+    max-width: 980px; margin: 0 auto; padding: 0 24px;
+  }
+
+  section { display: none; padding: 60px 0 80px; animation: fadeIn 0.5s ease; }
+  section.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Scroll reveal */
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .reveal.in { opacity: 1; transform: translateY(0); }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace; color: var(--cyan);
+    font-size: 0.85rem; letter-spacing: 0.05em; margin-bottom: 14px; display: block;
+  }
+  .eyebrow::before { content: "$ "; opacity: 0.6; }
+
+  h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: clamp(2.2rem, 6vw, 3.6rem);
+    font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; margin-bottom: 20px;
+  }
+  h1 .gradient {
+    background: linear-gradient(90deg, var(--cyan), var(--violet));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    background-size: 200% auto;
+    animation: shimmer 4s ease-in-out infinite;
+  }
+  @keyframes shimmer { 0%,100% { background-position: 0% center; } 50% { background-position: 100% center; } }
+
+  h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    font-weight: 600; margin-bottom: 28px; letter-spacing: -0.01em;
+  }
+
+  .lede { color: var(--text-dim); font-size: 1.1rem; line-height: 1.7; max-width: 640px; margin-bottom: 36px; }
+
+  /* Terminal box on hero */
+  .terminal {
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 20px 24px; font-family: 'JetBrains Mono', monospace; font-size: 0.9rem;
+    max-width: 560px; box-shadow: 0 0 40px rgba(0, 240, 255, 0.06);
+  }
+  .terminal .bar { display: flex; gap: 6px; margin-bottom: 14px; }
+  .terminal .bar span { width: 10px; height: 10px; border-radius: 50%; background: #333; }
+  .terminal .bar span:nth-child(1) { background: #ff5f56; }
+  .terminal .bar span:nth-child(2) { background: #ffbd2e; }
+  .terminal .bar span:nth-child(3) { background: #27c93f; }
+  .typed-line { color: var(--cyan); }
+  .cursor { display: inline-block; width: 8px; height: 1em; background: var(--cyan); vertical-align: middle; animation: blink 0.9s infinite; }
+
+  /* Stat / card grids */
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-top: 36px; }
+
+  .card {
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 24px; transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    position: relative; overflow: hidden;
+  }
+  .card::before {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(120deg, transparent, rgba(0,240,255,0.06), transparent);
+    transform: translateX(-100%); transition: transform 0.6s ease;
+  }
+  .card:hover::before { transform: translateX(100%); }
+  .card:hover { border-color: var(--cyan); transform: translateY(-4px); box-shadow: 0 8px 30px rgba(0, 240, 255, 0.12); }
+  .card .tag { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--violet); letter-spacing: 0.05em; margin-bottom: 10px; display: block; }
+  .card h3 { font-family: 'Space Grotesk', sans-serif; font-size: 1.15rem; margin-bottom: 10px; font-weight: 600; }
+  .card p { color: var(--text-dim); font-size: 0.92rem; line-height: 1.6; }
+
+  /* History timeline */
+  .timeline { position: relative; margin-top: 40px; padding-left: 32px; border-left: 2px solid var(--border); }
+  .timeline-item { position: relative; margin-bottom: 36px; }
+  .timeline-item::before {
+    content: ""; position: absolute; left: -39px; top: 4px; width: 12px; height: 12px;
+    border-radius: 50%; background: var(--cyan); box-shadow: 0 0 12px var(--cyan);
+  }
+  .timeline-year { font-family: 'JetBrains Mono', monospace; color: var(--amber); font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; display: block; }
+  .timeline-item h3 { font-family: 'Space Grotesk', sans-serif; font-size: 1.15rem; margin-bottom: 6px; }
+  .timeline-item p { color: var(--text-dim); font-size: 0.92rem; line-height: 1.6; max-width: 600px; }
+
+  /* FAQ */
+  .faq-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+  .faq-filter-btn {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+    background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-dim);
+    padding: 7px 13px; border-radius: 20px; cursor: pointer; transition: all 0.2s ease;
+  }
+  .faq-filter-btn:hover { color: var(--cyan); border-color: var(--cyan); }
+  .faq-filter-btn.active { background: var(--cyan); color: var(--bg); font-weight: 700; border-color: var(--cyan); }
+
+  .faq-item {
+    border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px;
+    background: var(--bg-panel); overflow: hidden; transition: border-color 0.2s ease;
+  }
+  .faq-item:hover { border-color: rgba(0,240,255,0.35); }
+  .faq-q {
+    width: 100%; text-align: left; background: none; border: none; color: var(--text);
+    font-family: 'Space Grotesk', sans-serif; font-size: 1rem; font-weight: 600;
+    padding: 18px 20px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .faq-q:hover { color: var(--cyan); }
+  .faq-q .cat-pill {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: var(--violet);
+    border: 1px solid rgba(168,85,247,0.3); padding: 2px 8px; border-radius: 10px;
+    margin-right: auto; margin-left: 4px; white-space: nowrap;
+  }
+  .faq-q .icon { font-family: 'JetBrains Mono', monospace; color: var(--cyan); transition: transform 0.25s ease; font-size: 1.2rem; flex-shrink: 0; }
+  .faq-item.open .faq-q .icon { transform: rotate(45deg); }
+  .faq-a {
+    max-height: 0; overflow: hidden; transition: max-height 0.35s ease, padding 0.35s ease;
+    color: var(--text-dim); font-size: 0.92rem; line-height: 1.7; padding: 0 20px;
+  }
+  .faq-item.open .faq-a { max-height: 400px; padding: 0 20px 20px; }
+
+  /* Demo Chatbot */
+  .chat-shell {
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 14px;
+    overflow: hidden; max-width: 640px; box-shadow: 0 0 50px rgba(0,240,255,0.06);
+  }
+  .chat-head {
+    display: flex; align-items: center; gap: 10px; padding: 14px 18px;
+    border-bottom: 1px solid var(--border); background: var(--bg-panel2);
+  }
+  .chat-head .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: blink 2s infinite; }
+  .chat-head .title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 0.95rem; }
+  .chat-head .sub { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--text-dim); margin-left: auto; }
+
+  #chatWindow {
+    height: 360px; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+    scroll-behavior: smooth;
+  }
+  #chatWindow::-webkit-scrollbar { width: 6px; }
+  #chatWindow::-webkit-scrollbar-thumb { background: rgba(0,240,255,0.2); border-radius: 4px; }
+
+  .msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; line-height: 1.55; animation: msgIn 0.3s ease; }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .msg.bot { align-self: flex-start; background: rgba(0,240,255,0.07); border: 1px solid var(--border); border-bottom-left-radius: 3px; }
+  .msg.user { align-self: flex-end; background: rgba(168,85,247,0.15); border: 1px solid rgba(168,85,247,0.25); border-bottom-right-radius: 3px; }
+
+  .typing-dots { display: inline-flex; gap: 4px; align-self: flex-start; padding: 10px 14px; background: rgba(0,240,255,0.07); border: 1px solid var(--border); border-radius: 12px; border-bottom-left-radius: 3px; }
+  .typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); animation: typingBounce 1.2s infinite ease-in-out; }
+  .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes typingBounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+  .chat-input-row { display: flex; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--border); background: var(--bg-panel2); }
+  #chatInput {
+    flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); padding: 10px 14px; font-family: 'Inter', sans-serif; font-size: 0.9rem;
+  }
+  #chatInput:focus { outline: none; border-color: var(--cyan); }
+  #chatSend {
+    background: var(--cyan); color: var(--bg); border: none; border-radius: 8px;
+    padding: 0 18px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; cursor: pointer;
+    transition: filter 0.2s ease;
+  }
+  #chatSend:hover { filter: brightness(1.1); }
+  #chatSend:active { transform: scale(0.97); }
+
+  .chat-suggestions { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 16px 14px; }
+  .chip {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--text-dim);
+    background: var(--bg); border: 1px solid var(--border); padding: 6px 11px; border-radius: 20px;
+    cursor: pointer; transition: all 0.2s ease;
+  }
+  .chip:hover { color: var(--cyan); border-color: var(--cyan); }
+
+  .demo-note {
+    font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--text-dim);
+    margin-top: 16px; max-width: 640px; line-height: 1.6;
+  }
+  .demo-note .amber { color: var(--amber); }
+
+  /* Contact */
+  .contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }
+  .contact-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; padding: 22px; transition: transform 0.2s ease, border-color 0.2s ease; }
+  .contact-card:hover { transform: translateY(-3px); border-color: var(--cyan); }
+  .contact-card .label { font-family: 'JetBrains Mono', monospace; color: var(--violet); font-size: 0.75rem; display: block; margin-bottom: 8px; }
+  .contact-card .value { font-family: 'Space Grotesk', sans-serif; font-size: 1.05rem; font-weight: 600; }
+
+  footer {
+    position: relative; z-index: 2; text-align: center; padding: 32px 24px 48px;
+    border-top: 1px solid var(--border); color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;
+  }
+  footer .credit { color: var(--cyan); font-weight: 700; }
+
+  @media (max-width: 640px) {
+    .nav-links { font-size: 0.75rem; }
+    .nav-links button { padding: 6px 10px; }
+    #chatWindow { height: 300px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="load-text">$ booting AI// Explained ...</div>
+  <div class="bar-track"><div class="bar-fill"></div></div>
+</div>
+
+<canvas id="neural-bg"></canvas>
+<div class="grid-overlay"></div>
+<div class="vignette"></div>
+
+<nav id="mainNav">
+  <div class="logo"><span class="dot">●</span> AI<span style="color:var(--cyan)">//</span>Explained</div>
+  <div class="nav-links">
+    <button class="tab-btn active" data-tab="home">home</button>
+    <button class="tab-btn" data-tab="history">history</button>
+    <button class="tab-btn" data-tab="types">types</button>
+    <button class="tab-btn" data-tab="faq">faq</button>
+    <button class="tab-btn" data-tab="contact">contact</button>
+  </div>
+</nav>
+
+<main>
+
+  <!-- HOME -->
+  <section id="home" class="active">
+    <span class="eyebrow">boot sequence: complete</span>
+    <h1>Understand <span class="gradient">Artificial Intelligence</span><br>without the jargon.</h1>
+    <p class="lede">A clear, no-fluff guide to how AI actually works — from the math underneath to the systems reshaping how we live. Built for the curious, the skeptical, and the future engineers.</p>
+
+    <div class="terminal">
+      <div class="bar"><span></span><span></span><span></span></div>
+      <div>&gt; <span class="typed-line" id="typedText"></span><span class="cursor"></span></div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card reveal">
+        <span class="tag">// definition</span>
+        <h3>What is AI?</h3>
+        <p>Systems that perform tasks — recognizing patterns, making decisions, generating text or images — that normally require human intelligence.</p>
+      </div>
+      <div class="card reveal">
+        <span class="tag">// core idea</span>
+        <h3>Learning from data</h3>
+        <p>Modern AI doesn't follow fixed rules. It learns patterns from massive datasets, adjusting itself to get better over time.</p>
+      </div>
+      <div class="card reveal">
+        <span class="tag">// why it matters</span>
+        <h3>It's already here</h3>
+        <p>From spam filters to voice assistants to medical diagnosis tools — AI already shapes decisions made about you daily.</p>
+      </div>
+    </div>
+
+    <h3 style="font-family:'Space Grotesk',sans-serif; margin:52px 0 6px; color:var(--cyan); font-size:1.2rem;">Try a Demo AI Chatbot</h3>
+    <p class="lede" style="margin-bottom:20px; font-size:0.98rem;">A lightweight, rule-based bot that mimics how a real AI assistant responds. Ask it about AI, ML, or cybersecurity basics.</p>
+
+    <div class="chat-shell reveal">
+      <div class="chat-head">
+        <span class="status-dot"></span>
+        <span class="title">NeuralBot v0.1</span>
+        <span class="sub">local · rule-based</span>
+      </div>
+      <div id="chatWindow"></div>
+      <div class="chat-suggestions">
+        <button class="chip" data-q="What is AI?">What is AI?</button>
+        <button class="chip" data-q="What is machine learning?">Machine learning?</button>
+        <button class="chip" data-q="Who made this site?">Who made this?</button>
+        <button class="chip" data-q="Is AI dangerous?">Is AI dangerous?</button>
+      </div>
+      <div class="chat-input-row">
+        <input id="chatInput" type="text" placeholder="Ask NeuralBot something..." autocomplete="off">
+        <button id="chatSend">Send</button>
+      </div>
+    </div>
+
+    <p class="demo-note"><span class="amber">⚠ note:</span> This is a scripted, pattern-matching demo running entirely in your browser — not a real language model. It's here to show the *idea* of a conversational AI interface, not real AI reasoning.</p>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="history">
+    <span class="eyebrow">log --history</span>
+    <h2>The History of AI</h2>
+    <p class="lede">AI isn't new. It's a decades-long story of big dreams, hard winters, and sudden breakthroughs.</p>
+
+    <div class="timeline">
+      <div class="timeline-item reveal">
+        <span class="timeline-year">1950</span>
+        <h3>The Turing Test</h3>
+        <p>Alan Turing proposes a simple question: can a machine convince a human it's thinking? This framed AI's central challenge for decades.</p>
+      </div>
+      <div class="timeline-item reveal">
+        <span class="timeline-year">1956</span>
+        <h3>The Term is Born</h3>
+        <p>At the Dartmouth Conference, researchers coin "Artificial Intelligence" and predict human-level machines within a generation — a wildly optimistic guess.</p>
+      </div>
+      <div class="timeline-item reveal">
+        <span class="timeline-year">1974–1980, 1987–1993</span>
+        <h3>The AI Winters</h3>
+        <p>Funding dries up as progress stalls and promises go unmet. Research continues quietly in the background.</p>
+      </div>
+      <div class="timeline-item reveal">
+        <span class="timeline-year">1997</span>
+        <h3>Deep Blue Beats Kasparov</h3>
+        <p>IBM's chess computer defeats the reigning world champion, proving machines could outperform humans in narrow, well-defined domains.</p>
+      </div>
+      <div class="timeline-item reveal">
+        <span class="timeline-year">2012</span>
+        <h3>The Deep Learning Boom</h3>
+        <p>AlexNet crushes the ImageNet competition using neural networks and GPUs, kicking off the modern deep learning era.</p>
+      </div>
+      <div class="timeline-item reveal">
+        <span class="timeline-year">2022–Present</span>
+        <h3>The Generative AI Era</h3>
+        <p>Large language models and image generators go mainstream, putting powerful AI directly into everyday hands — including yours, right now.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TYPES -->
+  <section id="types">
+    <span class="eyebrow">ls --types</span>
+    <h2>Types of AI</h2>
+    <p class="lede">Not all AI is the same. Here's how it breaks down — by capability, and by how it's built.</p>
+
+    <h3 style="font-family:'Space Grotesk',sans-serif; margin-bottom:16px; color:var(--cyan); font-size:1.1rem;">By Capability</h3>
+    <div class="grid-3">
+      <div class="card reveal">
+        <span class="tag">narrow ai</span>
+        <h3>ANI</h3>
+        <p>Artificial Narrow Intelligence. Built for one task — chess engines, spam filters, ChatGPT. This is 100% of AI that exists today.</p>
+      </div>
+      <div class="card reveal">
+        <span class="tag">general ai</span>
+        <h3>AGI</h3>
+        <p>Artificial General Intelligence. A hypothetical system matching human-level reasoning across any task. Doesn't exist yet.</p>
+      </div>
+      <div class="card reveal">
+        <span class="tag">super ai</span>
+        <h3>ASI</h3>
+        <p>Artificial Superintelligence. A theoretical AI surpassing human intelligence entirely. Purely speculative — for now.</p>
+      </div>
+    </div>
+
+    <h3 style="font-family:'Space Grotesk',sans-serif; margin:44px 0 16px; color:var(--violet); font-size:1.1rem;">By Technique</h3>
+    <div class="grid-3">
+      <div class="card reveal">
+        <span class="tag">ml</span>
+        <h3>Machine Learning</h3>
+        <p>Algorithms that improve at a task by learning from data instead of explicit programming.</p>
+      </div>
+      <div class="card reveal">
+        <span class="tag">dl</span>
+        <h3>Deep Learning</h3>
+        <p>ML using layered neural networks, inspired loosely by the brain, powering image and speech recognition.</p>
+      </div>
+      <div class="card reveal">
+        <span class="tag">llm</span>
+        <h3>Large Language Models</h3>
+        <p>Deep learning models trained on massive text data to understand and generate human language — like the one writing this.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <span class="eyebrow">grep --faq</span>
+    <h2>Frequently Asked Questions</h2>
+    <p class="lede">The questions everyone asks about AI — answered straight, no hype.</p>
+
+    <div class="faq-filters" id="faqFilters"></div>
+    <div id="faqList"></div>
+  </section>
+
+  <!-- CONTACT -->
+  <section id="contact">
+    <span class="eyebrow">ping --contact</span>
+    <h2>Get in Touch</h2>
+    <p class="lede">Questions, feedback, or just want to talk AI and cybersecurity? Reach out.</p>
+
+    <div class="contact-grid">
+      <div class="contact-card reveal">
+        <span class="label">CREATOR</span>
+        <div class="value">Siham-Ur Rahman Labib</div>
+      </div>
+      <div class="contact-card reveal">
+        <span class="label">LOCATION</span>
+        <div class="value">Dhaka, Bangladesh 🇧🇩</div>
+      </div>
+      <div class="contact-card reveal">
+        <span class="label">FIELD</span>
+        <div class="value">CSE · Cybersecurity · Pentesting · Prodigy</div>
+      </div>
+      <div class="contact-card reveal">
+        <span class="label">AGE</span>
+        <div class="value" style="color:var(--cyan)">11 Years Old</div>
+      </div>
+      <div class="contact-card reveal">
+        <span class="label">DISCORD</span>
+        <div class="value" style="color:var(--cyan)">LunarNightV2</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div>Designed &amp; built by <span class="credit">Siham-Ur Rahman Labib</span></div>
+  <div style="margin-top:6px; opacity:0.6;">© 2026 · AI// Explained</div>
+</footer>
+
+<script>
+  // ---- Loader ----
+  window.addEventListener('load', () => {
+    setTimeout(() => document.getElementById('loader').classList.add('hidden'), 700);
+  });
+
+  // ---- Tab navigation ----
+  const buttons = document.querySelectorAll('.tab-btn');
+  const sections = document.querySelectorAll('main section');
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      buttons.forEach(b => b.classList.remove('active'));
+      sections.forEach(s => s.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      requestAnimationFrame(runReveal);
+    });
+  });
+
+  // ---- Nav scroll shadow ----
+  const nav = document.getElementById('mainNav');
+  window.addEventListener('scroll', () => {
+    nav.classList.toggle('scrolled', window.scrollY > 10);
+  }, { passive: true });
+
+  // ---- Scroll reveal (IntersectionObserver, efficient) ----
+  const revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revealObserver.unobserve(e.target); } });
+  }, { threshold: 0.12 });
+  function runReveal() {
+    document.querySelectorAll('.reveal:not(.in)').forEach(el => revealObserver.observe(el));
+  }
+  runReveal();
+
+  // ---- Typed terminal line ----
+  const phrases = [
+    "initializing neural_network.py ...",
+    "loading knowledge_base [OK]",
+    "AI is not magic. It's math + data + scale."
+  ];
+  let phraseIndex = 0, charIndex = 0;
+  const typedEl = document.getElementById('typedText');
+  function typeLoop() {
+    if (charIndex < phrases[phraseIndex].length) {
+      typedEl.textContent += phrases[phraseIndex].charAt(charIndex);
+      charIndex++;
+      setTimeout(typeLoop, 35);
+    } else {
+      setTimeout(() => {
+        typedEl.textContent = '';
+        charIndex = 0;
+        phraseIndex = (phraseIndex + 1) % phrases.length;
+        typeLoop();
+      }, 1800);
+    }
+  }
+  typeLoop();
+
+  // ---- FAQ data (16 Qs, categorized) + accordion + filters ----
+  const faqs = [
+    { cat: "Basics", q: "What exactly is Artificial Intelligence?", a: "AI is the field of building systems that can perform tasks requiring intelligence — like recognizing images, understanding language, or making decisions — by learning patterns from data rather than following hardcoded rules." },
+    { cat: "Basics", q: "Is AI the same as robots?", a: "No. Robots are physical machines; AI is the software 'brain' that can power them. Most AI today — like chatbots or recommendation systems — has no physical body at all." },
+    { cat: "Basics", q: "Can AI actually think or feel?", a: "Not in the human sense. Current AI recognizes statistical patterns in data. It can produce convincing text or answers, but it has no consciousness, emotions, or genuine understanding." },
+    { cat: "Basics", q: "What's the difference between AI, ML, and Deep Learning?", a: "AI is the broad goal (machines behaving intelligently). Machine Learning is one approach to reach it (learning from data). Deep Learning is a specific ML technique using layered neural networks." },
+    { cat: "How it works", q: "How does an AI model learn?", a: "It's trained on large datasets, makes predictions, checks how wrong it was against the correct answer, and adjusts its internal parameters — repeating this millions of times until it gets accurate." },
+    { cat: "How it works", q: "What is a neural network?", a: "A structure of connected 'neurons' organized in layers, loosely inspired by the brain. Each connection has a weight that gets adjusted during training to help the network recognize patterns." },
+    { cat: "How it works", q: "Why do AI models need so much data?", a: "Patterns only become statistically reliable with enough examples. More diverse data generally helps a model generalize better instead of just memorizing a few cases." },
+    { cat: "How it works", q: "What is a GPU's role in AI?", a: "GPUs perform thousands of simple math operations in parallel, which is exactly what training neural networks requires — making them far faster than CPUs for this job." },
+    { cat: "Society", q: "Will AI take over all jobs?", a: "AI will automate specific tasks within many jobs, not entire professions overnight. History shows technology tends to shift what work looks like more than eliminate work altogether — though the transition can be disruptive." },
+    { cat: "Society", q: "Is AI biased?", a: "It can be. If training data reflects historical or social biases, the model can learn and repeat them. This is a major, active area of research called AI fairness." },
+    { cat: "Society", q: "Who regulates AI?", a: "Regulation varies by country and is still evolving. The EU has the AI Act, the US relies more on sector-specific rules and executive orders, and many nations are still drafting frameworks." },
+    { cat: "Security", q: "Is AI dangerous?", a: "It carries real risks — bias in decisions, misinformation, privacy loss, and misuse — which is why fields like AI safety and cybersecurity exist. It's not Terminator-style danger, but the risks are real and worth taking seriously." },
+    { cat: "Security", q: "Can AI be hacked?", a: "Yes. Attacks like prompt injection, data poisoning, model inversion, and adversarial examples can all manipulate or extract information from AI systems — a growing focus in cybersecurity research." },
+    { cat: "Security", q: "What is adversarial AI?", a: "Specially crafted inputs — sometimes invisible to humans — designed to trick a model into a wrong output, like making an image classifier misidentify a stop sign." },
+    { cat: "Getting Started", q: "Do I need to be a math genius to learn AI?", a: "No. You need solid basics in linear algebra, probability, and programming — mastery comes with practice, not innate genius. Plenty of great AI/security folks started exactly where you are now." },
+    { cat: "Getting Started", q: "What should I learn first if I want to get into AI?", a: "Start with Python, then basic statistics and linear algebra, then a beginner ML course (like Andrew Ng's). Build small projects early — theory sticks better once you've broken something real." }
+  ];
+
+  const faqList = document.getElementById('faqList');
+  const faqFilters = document.getElementById('faqFilters');
+  const categories = ["All", ...new Set(faqs.map(f => f.cat))];
+
+  function renderFaqs(filter) {
+    faqList.innerHTML = '';
+    faqs.filter(f => filter === "All" || f.cat === filter).forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'faq-item reveal';
+      div.innerHTML = `
+        <button class="faq-q">
+          <span class="cat-pill">${item.cat}</span>
+          ${item.q}
+          <span class="icon">+</span>
+        </button>
+        <div class="faq-a">${item.a}</div>
+      `;
+      div.querySelector('.faq-q').addEventListener('click', () => div.classList.toggle('open'));
+      faqList.appendChild(div);
+    });
+    runReveal();
+  }
+
+  categories.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'faq-filter-btn' + (cat === 'All' ? ' active' : '');
+    btn.textContent = cat;
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.faq-filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderFaqs(cat);
+    });
+    faqFilters.appendChild(btn);
+  });
+  renderFaqs("All");
+
+  // ---- Demo Chatbot (rule-based, runs fully client-side) ----
+  const chatWindow = document.getElementById('chatWindow');
+  const chatInput = document.getElementById('chatInput');
+  const chatSend = document.getElementById('chatSend');
+
+  // Order matters: more specific phrases are checked first so general words
+  // (like "ai") don't steal matches meant for "who made this" etc.
+  const botReplies = [
+    { keys: ["who made this", "who built this", "who created this", "who made you", "who built you", "who created you", "who is the creator", "who is the developer", "made this site", "built this site", "developer of this site", "who coded this", "who designed this"], a: "This site was designed and built by Siham-Ur Rahman Labib — a CSE, cybersecurity & pentesting Prodigy. He is 11years Old. From Bangladesh! 🇧🇩🔥" },
+    { keys: ["your name", "who are you", "what are you"], a: "I'm NeuralBot 🤖 — a small rule-based demo chatbot living on this page, showing what a conversational AI interface *feels* like." },
+    { keys: ["are you real ai", "are you a real ai", "are you gpt", "are you claude", "are you chatgpt", "language model", "real ai", "actual ai"], a: "Nope, I'm not a real language model! I just match keywords to pre-written answers. A real LLM like GPT or Claude works very differently, using deep neural networks trained on huge datasets." },
+    { keys: ["what is machine learning", "what's machine learning", "define machine learning", "machine learning"], a: "Machine Learning is a branch of AI where systems improve at a task by learning patterns from data, instead of being explicitly programmed with rules." },
+    { keys: ["deep learning"], a: "Deep Learning uses multi-layered neural networks to learn complex patterns — it's the technique behind most modern AI, including image recognition and chatbots like me (well, a *real* version of me 😄)." },
+    { keys: ["neural network"], a: "A neural network is a set of connected 'neurons' in layers, inspired loosely by the brain, that adjust internal weights during training to recognize patterns." },
+    { keys: ["is ai dangerous", "ai dangerous", "dangerous", "danger", "risky", "scary", "risk"], a: "AI has real risks — bias, misinformation, privacy issues, misuse — but it's not sci-fi doom. Responsible development and cybersecurity practices help manage those risks." },
+    { keys: ["hack", "hacked", "hacking", "security", "cybersecurity", "pentest", "penetration testing"], a: "AI systems can be attacked via prompt injection, data poisoning, or adversarial examples. That's exactly the kind of stuff a pentester like Labib studies! 🔐" },
+    { keys: ["take my job", "jobs", "job market", "replace humans", "replace me", "unemployment"], a: "AI tends to automate specific tasks rather than whole jobs overnight — it reshapes work more than it erases it, though the transition isn't always smooth." },
+    { keys: ["thanks", "thank you", "thx", "ty"], a: "Anytime! 🙌 Feel free to explore the FAQ tab for more in-depth answers." },
+    { keys: ["bye", "goodbye", "see ya", "cya"], a: "Later! 👋 Come back anytime you've got more AI questions." },
+    { keys: ["hello", "hi", "hey", "yo", "sup"], a: "Hey there! 👋 I'm NeuralBot, a simple demo bot. Ask me about AI, ML, or this site!" },
+    { keys: ["what is ai", "what's ai", "define ai", "meaning of ai"], a: "AI (Artificial Intelligence) is software that performs tasks normally needing human intelligence — like recognizing images or understanding language — by learning from data." },
+    { keys: [" ai", "ai?", "ai "], a: "AI (Artificial Intelligence) is software that performs tasks normally needing human intelligence — like recognizing images or understanding language — by learning from data." }
+  ];
+
+  function getBotReply(rawInput) {
+    // Normalize: lowercase, strip punctuation (keep spaces), collapse whitespace
+    const lower = " " + rawInput.toLowerCase().replace(/[^\w\s]/g, "") + " ";
+    for (const entry of botReplies) {
+      if (entry.keys.some(k => lower.includes(k.replace(/[^\w\s]/g, "")))) return entry.a;
+    }
+    return "Hmm, I don't have a scripted answer for that — I'm just a simple demo bot! 😅 Try one of the suggestion chips, or check the FAQ tab for real answers.";
+  }
+
+  function addMessage(text, sender) {
+    const div = document.createElement('div');
+    div.className = `msg ${sender}`;
+    div.textContent = text;
+    chatWindow.appendChild(div);
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+  }
+
+  function showTyping() {
+    const div = document.createElement('div');
+    div.className = 'typing-dots';
+    div.id = 'typingIndicator';
+    div.innerHTML = '<span></span><span></span><span></span>';
+    chatWindow.appendChild(div);
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+  }
+  function removeTyping() {
+    const t = document.getElementById('typingIndicator');
+    if (t) t.remove();
+  }
+
+  function handleSend(text) {
+    const msg = (text !== undefined ? text : chatInput.value).trim();
+    if (!msg) return;
+    addMessage(msg, 'user');
+    chatInput.value = '';
+    showTyping();
+    const delay = 500 + Math.random() * 500;
+    setTimeout(() => {
+      removeTyping();
+      addMessage(getBotReply(msg), 'bot');
+    }, delay);
+  }
+
+  chatSend.addEventListener('click', () => handleSend());
+  chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleSend(); });
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => handleSend(chip.dataset.q));
+  });
+
+  // Initial greeting
+  setTimeout(() => addMessage("Hey! I'm NeuralBot 🤖 — ask me anything about AI, ML, or cybersecurity basics.", 'bot'), 400);
+
+  // ---- Neural network canvas background (optimized) ----
+  const canvas = document.getElementById('neural-bg');
+  const ctx = canvas.getContext('2d');
+  let w, h, nodes;
+  const NODE_COUNT = 45;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+  function resize() {
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  let resizeTimeout;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimeout);
+    resizeTimeout = setTimeout(resize, 150);
+  });
+  resize();
+
+  function initNodes() {
+    nodes = [];
+    for (let i = 0; i < NODE_COUNT; i++) {
+      nodes.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25 });
+    }
+  }
+  initNodes();
+
+  let animId;
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!reduceMotion) {
+        n.x += n.vx; n.y += n.vy;
+        if (n.x < 0 || n.x > w) n.vx *= -1;
+        if (n.y < 0 || n.y > h) n.vy *= -1;
+      }
+      for (let j = i + 1; j < nodes.length; j++) {
+        const m = nodes[j];
+        const dx = n.x - m.x, dy = n.y - m.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 150) {
+          ctx.strokeStyle = `rgba(0, 240, 255, ${0.12 * (1 - dist / 150)})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(m.x, m.y); ctx.stroke();
+        }
+      }
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.5)';
+      ctx.beginPath(); ctx.arc(n.x, n.y, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    if (!reduceMotion) animId = requestAnimationFrame(draw);
+  }
+  draw();
+
+  // Pause animation when tab is hidden (perf/battery optimization)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { cancelAnimationFrame(animId); }
+    else if (!reduceMotion) { draw(); }
+  });
+</script>
+
+</body>
+</html>
